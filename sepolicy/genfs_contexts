@@ -1,2 +1,8 @@
 genfscon sysfs /module/firmware_class/parameters/path u:object_r:vendor_sysfs_firmware:s0
 genfscon sysfs /devices/platform/soc/soc:mtk_leds/leds/lcd-backlight u:object_r:sysfs_leds:s0
+
+# TB305FU battery nodes are labeled generic sysfs by the kernel. Platform
+# recovery policy allows reading sysfs_batteryinfo, so label them that way;
+# otherwise u:r:recovery:s0 gets AVC denials while a su shell can read them.
+genfscon sysfs /devices/platform/battery-manager/power_supply/battery/capacity u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/battery-manager/power_supply/battery/status u:object_r:sysfs_batteryinfo:s0

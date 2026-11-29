@@ -1,13 +1,17 @@
 on early-init
     # Platform recovery policy grants u:r:recovery:s0 mounton on rootfs but
     # not create, so TWRP's Make_Dir() cannot create mount points under /.
-    # Create them here as init (new rootfs directories, which recovery is
-    # allowed to mount on) before the recovery service starts on boot.
-    # Without /system_root the System, System_EXT and Product entries in the
-    # Mount menu cannot be mounted.
+    # Create the ones that are genuinely missing as init before recovery
+    # starts.
+    #
+    # /system_ext and /product are symlinks in this ramdisk:
+    #   /system_ext -> /system/system_ext
+    #   /product    -> /system/product
+    # Do not mkdir the symlinks; create their targets and point recovery.fstab
+    # at those paths so first_stage_mount can succeed.
     mkdir /system_root 0755
-    mkdir /system_ext 0755
-    mkdir /product 0755
+    mkdir /system/product 0755
+    mkdir /system/system_ext 0755
     mkdir /vendor_dlkm 0755
     mkdir /odm_dlkm 0755
     mkdir /system_dlkm 0755

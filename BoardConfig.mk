@@ -83,10 +83,9 @@ TW_THEME := portrait_hdpi
 TARGET_OTA_ASSERT_DEVICE := clove,TB305FU,clove_row_wifi
 TW_DEVICE_VERSION := clove-TB305FU
 
-# Display, battery and thermal sysfs nodes verified on TB305FU:
+# Display and battery sysfs nodes on TB305FU:
 #   /sys/class/leds/lcd-backlight/{max_,}brightness  (max 4095)
 #   /sys/class/power_supply/battery/{capacity,status}
-#   thermal_zone8 -> mtktscpu
 TW_BRIGHTNESS_PATH := /sys/class/leds/lcd-backlight/brightness
 TW_MAX_BRIGHTNESS := 4095
 TW_DEFAULT_BRIGHTNESS := 2048
@@ -95,14 +94,22 @@ TW_DEFAULT_BRIGHTNESS := 2048
 # hwservicemanager also runs as recovery, but platform policy only lets
 # the hwservicemanager domain set ctl.interface_start, and hal_health.te
 # neverallows a domain other than hal_health_server from registering
-# IHealth. Platform recovery policy already allows reading
-# sysfs_batteryinfo, so use TWRP's direct sysfs path instead.
+# IHealth. Use TWRP's direct sysfs path instead.
+#
+# The battery nodes are labeled u:object_r:sysfs:s0 on this device, so
+# platform recovery's "allow recovery sysfs_batteryinfo:file r_file_perms"
+# does not apply by default. sepolicy/genfs_contexts relabels them to
+# sysfs_batteryinfo; until that policy is present in the built recovery
+# ramdisk, u:r:recovery:s0 gets AVC denials even though a su shell can
+# read them.
 # TW_CUSTOM_BATTERY_PATH is a directory; TWRP appends /capacity and
 # /status. TW_USE_LEGACY_BATTERY_SERVICES must be set explicitly because
 # bootable/recovery checks it before it is derived from the custom path.
 TW_USE_LEGACY_BATTERY_SERVICES := true
 TW_CUSTOM_BATTERY_PATH := /sys/class/power_supply/battery
-TW_CUSTOM_CPU_TEMP_PATH := /sys/devices/virtual/thermal/thermal_zone8/temp
+# No mtktscpu thermal zone exists in recovery on this unit:
+# /sys/class/thermal/thermal_zone0..7 report charger/gauge/battery types
+# and thermal_zone8 is absent. Do not point TWRP at a nonexistent node.
 
 TW_INCLUDE_FASTBOOTD := true
 TW_EXCLUDE_MTP := true
