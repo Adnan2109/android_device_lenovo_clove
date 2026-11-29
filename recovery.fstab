@@ -1,6 +1,9 @@
 system /system_root erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
-system_ext /system_ext erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
-product /product erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
+# /system_ext and /product are symlinks to /system/system_ext and
+# /system/product in this ramdisk. Mount the targets so the symlinks resolve
+# instead of failing first_stage_mount with "No such file or directory".
+system_ext /system/system_ext erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
+product /system/product erofs ro wait,slotselect,avb=vbmeta_system,logical,first_stage_mount
 vendor /vendor erofs ro wait,slotselect,avb,logical,first_stage_mount
 vendor_dlkm /vendor_dlkm erofs ro wait,slotselect,avb,logical,first_stage_mount
 odm_dlkm /odm_dlkm erofs ro wait,slotselect,avb,logical,first_stage_mount

@@ -25,8 +25,10 @@ fragment with TWRP.
 
 ## What was verified for this tree
 
-Everything below was checked against a live TB305FU unit
-(`TB305FU_ROW_OPEN_USER_V5_V_ZUI_17.0.10.269_ST_260522`, patch `2026-05-05`), not copied on faith:
+Most of the blob checks below were verified against a live TB305FU unit
+(`TB305FU_ROW_OPEN_USER_V5_V_ZUI_17.0.10.269_ST_260522`, patch `2026-05-05`).
+Runtime behavior is tracked separately under Status and is still being
+corrected; do not read this section as a claim that every UI feature works.
 
 - `prebuilt/kernel` is byte-identical to the stock boot kernel.
 - `prebuilt/stock.dtb` is byte-identical to the DTB inside the stock
@@ -44,8 +46,10 @@ Everything below was checked against a live TB305FU unit
   (`9fb45fbc…f20a5`) matches the stock `vendor_boot` hash descriptor.
 - Partition sizes: boot 33554432, vendor_boot 67108864, init_boot 8388608,
   dtbo 8388608, super 11811160064.
-- Sysfs nodes: `lcd-backlight` max 4095, `battery/capacity`, and
-  `thermal_zone8` (`mtktscpu`).
+- Sysfs nodes: `lcd-backlight` max 4095 and `battery/capacity` /
+  `battery/status` exist on the device. The battery nodes need the
+  `genfs_contexts` labels in this tree to be readable as `u:r:recovery:s0`;
+  no `mtktscpu` thermal zone exists in recovery on this unit.
 
 `verify-prebuilts.sh` re-checks every shipped blob against
 `prebuilt/SHA256SUMS`.
@@ -76,21 +80,23 @@ credentials, no-lock devices.
 Known limitations:
 
 - Only a lock screen password has been tested for decryption.
-- (fix in this revision, not yet re-tested) `System`, `System_EXT` and
-  `Product` could not be ticked in the Mount menu: TWRP could not create the
-  `/system_root`, `/system_ext` and `/product` mount points because platform
-  recovery policy grants `mounton` but not `create` on `rootfs`.
-  `init.recovery.mt8786.rc` now creates those mount points (plus the
-  `vendor_dlkm`, `odm_dlkm` and `system_dlkm` ones) as init before TWRP
-  starts.
+- `System_EXT` and `Product` are still unresolved in the shipped build.
+  `/system_ext` and `/product` are symlinks to `/system/system_ext` and
+  `/system/product`, and those targets did not exist in the recovery rootfs,
+  so `first_stage_mount` failed with `No such file or directory`.
+  This revision creates the target directories and points `recovery.fstab`
+  at them; that change is **not yet re-tested**. `/system_root` itself mounts.
+  `/system_dlkm` is mounted by first-stage init, but `recovery.log` still
+  shows repeated `Permission denied` entries when TWRP retries it.
 - MTP is disabled (`TW_EXCLUDE_MTP := true`); use `adb pull` and `adb push`.
-- Battery percentage now comes from `/sys/class/power_supply/battery` through
-  `TW_USE_LEGACY_BATTERY_SERVICES`. The AOSP health HAL cannot run as
-  `u:r:recovery:s0` (its lazy start uses `ctl.interface_start`, which platform
-  policy only grants to the hwservicemanager domain, and `hal_health.te`
-  neverallows a non-`hal_health_server` domain from registering `IHealth`), so
-  the direct sysfs path also avoids those denials. Recovery may still log
-  cosmetic `ioctl` denials on `dm-*` devices.
+- Battery percentage is configured through
+  `/sys/class/power_supply/battery` with `TW_USE_LEGACY_BATTERY_SERVICES`.
+  It does **not** work in the shipped build: those nodes are labeled
+  `u:object_r:sysfs:s0`, and `u:r:recovery:s0` is denied read (`capacity`
+  and `status` AVCs). A root `adb shell` can read them only because adbd
+  runs as `u:r:su:s0`. This revision adds `genfs_contexts` rules to label
+  them `sysfs_batteryinfo:s0`; that change is **not yet re-tested**.
+  Recovery may still log cosmetic `ioctl` denials on `dm-*` devices.
 - ADB `twrp decrypt` can crash recovery in a DRM page flip; use automatic
   startup decryption or the GUI.
 - The stock `vbmeta` hashes `vendor_boot`, so flashing TWRP may make the
@@ -276,6 +282,13 @@ been tested here. Keep a rollback image.
   power once. Do not try to "fix" it by flashing `vbmeta`.
 - **Root missing after reflashing TWRP.** Flashing a plain TWRP image replaces
   the patched `init_boot` fragment. Patch the new image again.
+- **`System_EXT` / `Product` not mountable.** Confirm `/system/product` and
+  `/system/system_ext` exist before first-stage mount, and that
+  `recovery.fstab` uses those paths rather than the `/product` and
+  `/system_ext` symlinks.
+- **Battery % missing in TWRP.** As `u:r:recovery:s0`, run
+  `cat /sys/class/power_supply/battery/capacity`. If denied, check
+  `ls -Z` shows `sysfs_batteryinfo:s0`, not `sysfs:s0`.
 - **Boot loop / wrong slot.** Hold power+volume to return to fastboot and
   restore your dumped `vendor_boot_a`, or boot the stock slot B image.
 
